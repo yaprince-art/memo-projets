@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memo Projets</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f6f6f6;margin:0;padding:16px}
+h1{font-size:22px}
+.prompt{background:#111;color:#fff;padding:14px;border-radius:12px;white-space:pre-wrap;font-size:13px;line-height:1.5}
+button{background:#111;color:#fff;border:0;padding:10px 14px;border-radius:999px;cursor:pointer;margin:2px}
+button.second{background:#eee;color:#111}
+.dossier{background:#fff;padding:14px;border-radius:12px;margin-top:14px}
+.projet{border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:10px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin-bottom:8px;box-sizing:border-box}
+textarea{height:200px}
+.small{font-size:12px;color:#666}
+.date{font-size:12px;color:#888;margin:4px 0 8px 0}
+.move{margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.couts{background:#fffbe6;border:1px solid #ffe58a;border-radius:10px;padding:10px;margin-top:10px}
+.couts h4{margin:0 0 8px 0}
+.ligneCout{display:flex;gap:6px;flex-wrap:wrap}
+.ligneCout input{flex:1;min-width:110px}
+.resume{background:#e6ffed;border:1px solid #a7e8b5;border-radius:12px;padding:14px;margin-top:14px}
+.alerte{background:#ffecec;border:2px solid #ff6b6b;border-radius:10px;padding:10px;margin-top:10px;font-weight:600;color:#a00}
+.alerteResume{background:#ffecec;border:2px solid #ff6b6b;border-radius:12px;padding:14px;margin-top:14px;font-weight:600;color:#a00}
+</style>
+</head>
+<body>
+<h1>📁 Memo Projets</h1>
+<p class="small">Quand tu t'arrêtes, envoie ce prompt à Hermes, copie sa réponse, colle-la dans ton projet.</p>
+
+<div class="prompt" id="promptText">Je vais m'arrêter de travailler sur ce projet. Avant que j'arrête, aide-moi à créer ma fiche de reprise pour que je puisse reprendre exactement où j'en étais dans quelques semaines, sans rien oublier.
+
+En te basant sur TOUTE notre conversation sur ce projet, réponds à ces points, de façon courte et très concrète :
+
+1. Nom du projet :
+2. C'est quoi ? - en 1 phrase
+3. J'en étais où ? - la dernière chose qu'on a faite et qui marche
+4. Prochaine étape : - UNE SEULE chose à faire quand je reviens
+5. Bloqué sur quoi ? - sinon mets "Rien"
+6. Décisions prises : - les choix qu'on a faits et pourquoi
+7. Liens / fichiers importants : - code, design, site
+8. Coûts SaaS / Hébergement : - hébergeur, quoi, combien par mois, jour de paiement
+9. Dossier où classer : - En cours / En pause / Finalisé / Idées
+
+Ne rajoute pas de code. Ne me pose pas de questions. Donne-moi juste la fiche prête à copier-coller.</div>
+<br><button onclick="copierPrompt()">📋 Copier le prompt pour Hermes</button>
+
+<div id="resume"></div>
+<div id="app"></div>
+
+<script>
+const dossiers = ["En cours","En pause","Finalisé","Idées"];
+let data = JSON.parse(localStorage.getItem("memoProjets") || "{}");
+dossiers.forEach(d=>{ if(!data[d]) data[d]=[] });
+data = migrate(data);
+function migrate(d){ for(let k in d){ d[k].forEach(p=>{ if(!p.couts) p.couts=[]; if(!p.couts.length) p.couts=[{hebergeur:"",quoi:"",montant:"",jour:"",statut:"Actif"}]; if(!p.updatedAt) p.updatedAt = Date.now(); }); } return d; }
+
+function save(){ localStorage.setItem("memoProjets", JSON.stringify(data)); render(); }
+function toucher(dossier,i){ data[dossier][i].updatedAt = Date.now(); save(); }
+function copierPrompt(){
+  navigator.clipboard.writeText(document.getElementById("promptText").innerText);
+  alert("Prompt copié ! Colle-le à Hermes.");
+}
+function ajouterProjet(dossier){
+  const nom = prompt("Nom du projet ? Ex: KlickBillet");
+  if(!nom) return;
+  data[dossier].push({nom: nom, texte: "", updatedAt: Date.now(), couts:[{hebergeur:"",quoi:"",montant:"",jour:"",statut:"Actif"}]});
+  save();
+}
+function supprimerProjet(dossier, index){
+  if(confirm("Supprimer ce projet ?")){ data[dossier].splice(index,1); save(); }
+}
+function deplacerProjet(dossierActuel, index, nouveauDossier){
+  if(!nouveauDossier || nouveauDossier === dossierActuel) return;
+  const projet = data[dossierActuel].splice(index,1)[0];
+  projet.updatedAt = Date.now();
+  data[nouveauDossier].push(projet);
+  save();
+}
+function ajouterCout(dossier,i){ data[dossier][i].couts.push({hebergeur:"",quoi:"",montant:"",jour:"",statut:"Actif"}); toucher(dossier,i); }
+function supprimerCout(dossier,i,ci){ data[dossier][i].couts.splice(ci,1); toucher(dossier,i); }
+function coutActif(p){ return p.couts.reduce((s,c)=> s + (c.statut==="Actif" ? (parseFloat(c.montant||0)) : 0), 0); }
+function texteDate(ts){
+  if(!ts) return "Jamais modifié";
+  const d = new Date(ts);
+  const jours = Math.floor((Date.now() - ts) / (1000*60*60*24));
+  const dateFr = d.toLocaleDateString("fr-FR", {day:"numeric", month:"short", year:"numeric"});
+  if(jours===0) return `Dernière mise à jour : ${dateFr} - aujourd'hui`;
+  if(jours===1) return `Dernière mise à jour : ${dateFr} - il y a 1 jour`;
+  return `Dernière mise à jour : ${dateFr} - il y a ${jours} jours`;
+}
+
+function render(){
+  let total=0; let lignes=[];
+  let gaspillage=0; let projetsGaspillage=[];
+  dossiers.forEach(d=> data[d].forEach(p=> {
+    let cActif = coutActif(p);
+    if(cActif>0){
+      total+=cActif;
+      p.couts.forEach(c=>{ if(c.statut==="Actif" && c.jour) lignes.push(`${p.nom} - ${c.hebergeur||"Hébergeur"} : ${c.montant}€ le ${c.jour}`); });
+      if((d==="En pause" || d==="Finalisé")){ gaspillage+=cActif; projetsGaspillage.push(`${p.nom} (${cActif}€/mois)`); }
+    }
+  }));
+  let resumeHtml = `<div class="resume"><b>💰 Total SaaS à payer chaque mois : ${total}€</b><br><span class="small">${lignes.join(" • ") || "Aucun coût actif pour le moment"}</span></div>`;
+  if(gaspillage>0){
+    resumeHtml += `<div class="alerteResume">⚠️ ATTENTION : ${projetsGaspillage.join(", ")} ${projetsGaspillage.length>1?"sont en pause / finalisés mais te coûtent":"est en pause / finalisé mais te coûte"} encore <b>${gaspillage}€ / mois</b> ! Pense à couper l'hébergement.</div>`;
+  }
+  document.getElementById("resume").innerHTML = resumeHtml;
+
+  document.getElementById("app").innerHTML = dossiers.map(d=>`
+    <div class="dossier"><h2>${d} (${data[d].length})</h2>
+    <button onclick="ajouterProjet('${d}')">+ Nouveau projet</button>
+    ${data[d].map((p,i)=>{
+      let cActif = coutActif(p);
+      let alerte = "";
+      if((d==="En pause" || d==="Finalisé") && cActif>0){
+        alerte = `<div class="alerte">⚠️ Attention : ce projet est en ${d.toLowerCase()} mais te coûte encore ${cActif}€ / mois ! Pense à couper l'hébergement.</div>`;
+      }
+      return `
+      <div class="projet">
+        <input value="${p.nom}" onchange="data['${d}'][${i}].nom=this.value; toucher('${d}',${i})">
+        <div class="date">🕒 ${texteDate(p.updatedAt)}</div>
+        ${alerte}
+        <textarea placeholder="Colle ici la réponse de Hermes..." onchange="data['${d}'][${i}].texte=this.value; toucher('${d}',${i})">${p.texte}</textarea>
+        <div class="couts"><h4>💳 Coûts SaaS / Hébergement</h4>
+        ${p.couts.map((c,ci)=>`
+          <div class="ligneCout">
+            <input placeholder="Hébergeur Ex: Hostinger" value="${c.hebergeur}" onchange="data['${d}'][${i}].couts[${ci}].hebergeur=this.value; toucher('${d}',${i})">
+            <input placeholder="Quoi ? Ex: Hébergement" value="${c.quoi}" onchange="data['${d}'][${i}].couts[${ci}].quoi=this.value; toucher('${d}',${i})">
+            <input placeholder="€ / mois" type="number" value="${c.montant}" onchange="data['${d}'][${i}].couts[${ci}].montant=this.value; toucher('${d}',${i})">
+            <input placeholder="Jour Ex: 28" type="number" value="${c.jour}" onchange="data['${d}'][${i}].couts[${ci}].jour=this.value; toucher('${d}',${i})">
+            <select onchange="data['${d}'][${i}].couts[${ci}].statut=this.value; toucher('${d}',${i})">
+              <option ${c.statut==="Actif"?"selected":""}>Actif</option>
+              <option ${c.statut==="En pause"?"selected":""}>En pause</option>
+              <option ${c.statut==="À couper"?"selected":""}>À couper</option>
+            </select>
+            <button class="second" onclick="supprimerCout('${d}',${i},${ci})">✕</button>
+          </div>`).join("")}
+          <button class="second" onclick="ajouterCout('${d}',${i})">+ Ajouter un coût</button>
+        </div>
+        <div class="move">
+          <span class="small">Déplacer vers :</span>
+          <select id="move-${d}-${i}"><option value="">Choisir...</option>${dossiers.filter(x=>x!==d).map(x=>`<option value="${x}">${x}</option>`).join("")}</select>
+          <button class="second" onclick="deplacerProjet('${d}',${i},document.getElementById('move-${d}-${i}').value)">Déplacer ➜</button>
+        </div>
+        <p class="small"><a href="#" onclick="supprimerProjet('${d}',${i});return false">Supprimer</a></p>
+      </div>`}).join("")}
+    </div>`).join("");
+}
+render();
+</script>
+</body>
+</html>
