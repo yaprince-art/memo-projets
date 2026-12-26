@@ -10,6 +10,7 @@ Une application web légère pour garder la trace de ses projets : où on en ét
 
 - Quatre dossiers : **En cours**, **En pause**, **Finalisé**, **Idées**.
 - Pour chaque projet : une fiche de reprise à coller, sa date de dernière mise à jour et une liste de coûts.
+- Des rubriques et des cartes de projet repliables, avec l’état choisi mémorisé dans le navigateur.
 - Un récapitulatif du **total mensuel** des coûts actifs.
 - Une alerte lorsque des projets en pause ou finalisés continuent de coûter de l’argent.
 
@@ -26,6 +27,10 @@ Les fiches sont enregistrées dans le `localStorage` du navigateur : elles ne so
 ### En ligne
 
 Ouvrir [yaprince-art.github.io/memo-projets](https://yaprince-art.github.io/memo-projets/) depuis un ordinateur ou un téléphone. Sur mobile, le site peut être ajouté à l’écran d’accueil.
+
+### Replier les rubriques et les projets
+
+Cliquer sur le titre d’une rubrique ou sur l’en-tête d’un projet pour le replier ou le rouvrir. Les boutons **Tout replier** et **Tout déplier** agissent sur l’ensemble. Les cartes sont ouvertes par défaut ; ensuite, l’état choisi est mémorisé dans le navigateur.
 
 ### Hors ligne
 

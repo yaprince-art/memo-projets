@@ -10,6 +10,23 @@ h1{font-size:22px}
 .prompt{background:#111;color:#fff;padding:14px;border-radius:12px;white-space:pre-wrap;font-size:13px;line-height:1.5}
 button{background:#111;color:#fff;border:0;padding:10px 14px;border-radius:999px;cursor:pointer;margin:2px}
 button.second{background:#eee;color:#111}
+.bascule{display:flex;align-items:center;gap:8px;width:100%;background:#f2f2f2;color:#111;padding:10px 12px;margin:0;border-radius:10px;text-align:left;font:inherit;font-weight:700}
+.bascule:hover{background:#e8e8e8}
+.bascule:focus-visible,.enteteProjet:focus-visible{outline:3px solid #111;outline-offset:2px}
+.chevron{flex:none;width:1em;font-size:17px;line-height:1;text-align:center}
+.titreDossier{font-size:22px;line-height:1.25;margin:0 0 8px 0}
+.titreDossier .bascule{background:transparent;padding:4px 0}
+.titreDossier .bascule:hover{background:#f2f2f2}
+.enteteProjet{display:flex;align-items:center;gap:10px;width:100%;background:#f7f7f7;color:#111;padding:10px 12px;margin:0;border-radius:8px;text-align:left;font:inherit;font-weight:400;cursor:pointer}
+.enteteProjet:hover{background:#ededed}
+.enteteProjet .chevron{font-size:16px;color:#555}
+.boiteTitre{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
+.nomProjet{font-weight:700;overflow-wrap:anywhere}
+.dateEntete{font-size:12px;color:#777;font-weight:400}
+.pastilleCout{flex:none;font-size:12px;font-weight:700;background:#fffbe6;border:1px solid #ffe58a;border-radius:999px;padding:4px 8px;white-space:nowrap}
+.pastilleCout.alerteCout{background:#ffecec;border-color:#ff6b6b;color:#a00}
+.contenuProjet{margin-top:10px}
+.actionsVue{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
 .dossier{background:#fff;padding:14px;border-radius:12px;margin-top:14px}
 .projet{border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:10px}
 input,select,textarea{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin-bottom:8px;box-sizing:border-box}
@@ -52,10 +69,39 @@ Ne rajoute pas de code. Ne me pose pas de questions. Donne-moi juste la fiche pr
 
 <script>
 const dossiers = ["En cours","En pause","Finalisé","Idées"];
+const UI_KEY = "memoProjetsUI";
 let data = JSON.parse(localStorage.getItem("memoProjets") || "{}");
 dossiers.forEach(d=>{ if(!data[d]) data[d]=[] });
 data = migrate(data);
-function migrate(d){ for(let k in d){ d[k].forEach(p=>{ if(!p.couts) p.couts=[]; if(!p.couts.length) p.couts=[{hebergeur:"",quoi:"",montant:"",jour:"",statut:"Actif"}]; if(!p.updatedAt) p.updatedAt = Date.now(); }); } return d; }
+localStorage.setItem("memoProjets", JSON.stringify(data));
+let ui = chargerUI();
+
+function chargerUI(){
+  try {
+    const u = JSON.parse(localStorage.getItem(UI_KEY) || "{}");
+    return {
+      dossiers: u && u.dossiers && typeof u.dossiers === "object" ? u.dossiers : {},
+      projets: u && u.projets && typeof u.projets === "object" ? u.projets : {}
+    };
+  } catch(e) { return {dossiers:{},projets:{}}; }
+}
+function sauverUI(){ localStorage.setItem(UI_KEY, JSON.stringify(ui)); }
+function dossierReplie(d){ return ui.dossiers[d] === true; }
+function projetReplie(id){ return ui.projets[id] === true; }
+function enregistrerChampActif(){
+  const actif = document.activeElement;
+  if(actif && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName)) actif.blur();
+}
+function basculerDossier(d){ enregistrerChampActif(); if(dossierReplie(d)) delete ui.dossiers[d]; else ui.dossiers[d]=true; sauverUI(); render(); }
+function basculerProjet(id){ enregistrerChampActif(); if(projetReplie(id)) delete ui.projets[id]; else ui.projets[id]=true; sauverUI(); render(); }
+function toutReplier(){ enregistrerChampActif(); dossiers.forEach(d=>{ ui.dossiers[d]=true; data[d].forEach(p=>{ ui.projets[p.id]=true; }); }); sauverUI(); render(); }
+function toutDeplier(){ enregistrerChampActif(); ui={dossiers:{},projets:{}}; sauverUI(); render(); }
+function nouvelId(){
+  if(window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+  return "p-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10);
+}
+function echapperHtml(valeur){ return String(valeur == null ? "" : valeur).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function migrate(d){ for(let k in d){ d[k].forEach(p=>{ if(!p.id) p.id=nouvelId(); if(!p.couts) p.couts=[]; if(!p.couts.length) p.couts=[{hebergeur:"",quoi:"",montant:"",jour:"",statut:"Actif"}]; if(!p.updatedAt) p.updatedAt = Date.now(); }); } return d; }
 
 function save(){ localStorage.setItem("memoProjets", JSON.stringify(data)); render(); }
 function toucher(dossier,i){ data[dossier][i].updatedAt = Date.now(); save(); }
@@ -66,17 +112,23 @@ function copierPrompt(){
 function ajouterProjet(dossier){
   const nom = prompt("Nom du projet ? Ex: KlickBillet");
   if(!nom) return;
-  data[dossier].push({nom: nom, texte: "", updatedAt: Date.now(), couts:[{hebergeur:"",quoi:"",montant:"",jour:"",statut:"Actif"}]});
+  const id = nouvelId();
+  data[dossier].push({id: id, nom: nom, texte: "", updatedAt: Date.now(), couts:[{hebergeur:"",quoi:"",montant:"",jour:"",statut:"Actif"}]});
+  delete ui.dossiers[dossier];
+  delete ui.projets[id];
+  sauverUI();
   save();
 }
 function supprimerProjet(dossier, index){
-  if(confirm("Supprimer ce projet ?")){ data[dossier].splice(index,1); save(); }
+  if(confirm("Supprimer ce projet ?")){ const projet = data[dossier].splice(index,1)[0]; if(projet) delete ui.projets[projet.id]; sauverUI(); save(); }
 }
 function deplacerProjet(dossierActuel, index, nouveauDossier){
   if(!nouveauDossier || nouveauDossier === dossierActuel) return;
   const projet = data[dossierActuel].splice(index,1)[0];
   projet.updatedAt = Date.now();
   data[nouveauDossier].push(projet);
+  delete ui.dossiers[nouveauDossier];
+  sauverUI();
   save();
 }
 function ajouterCout(dossier,i){ data[dossier][i].couts.push({hebergeur:"",quoi:"",montant:"",jour:"",statut:"Actif"}); toucher(dossier,i); }
@@ -109,45 +161,66 @@ function render(){
   }
   document.getElementById("resume").innerHTML = resumeHtml;
 
-  document.getElementById("app").innerHTML = dossiers.map(d=>`
-    <div class="dossier"><h2>${d} (${data[d].length})</h2>
-    <button onclick="ajouterProjet('${d}')">+ Nouveau projet</button>
-    ${data[d].map((p,i)=>{
-      let cActif = coutActif(p);
-      let alerte = "";
-      if((d==="En pause" || d==="Finalisé") && cActif>0){
-        alerte = `<div class="alerte">⚠️ Attention : ce projet est en ${d.toLowerCase()} mais te coûte encore ${cActif}€ / mois ! Pense à couper l'hébergement.</div>`;
-      }
-      return `
-      <div class="projet">
-        <input value="${p.nom}" onchange="data['${d}'][${i}].nom=this.value; toucher('${d}',${i})">
-        <div class="date">🕒 ${texteDate(p.updatedAt)}</div>
-        ${alerte}
-        <textarea placeholder="Colle ici la réponse de Hermes..." onchange="data['${d}'][${i}].texte=this.value; toucher('${d}',${i})">${p.texte}</textarea>
-        <div class="couts"><h4>💳 Coûts SaaS / Hébergement</h4>
-        ${p.couts.map((c,ci)=>`
-          <div class="ligneCout">
-            <input placeholder="Hébergeur Ex: Hostinger" value="${c.hebergeur}" onchange="data['${d}'][${i}].couts[${ci}].hebergeur=this.value; toucher('${d}',${i})">
-            <input placeholder="Quoi ? Ex: Hébergement" value="${c.quoi}" onchange="data['${d}'][${i}].couts[${ci}].quoi=this.value; toucher('${d}',${i})">
-            <input placeholder="€ / mois" type="number" value="${c.montant}" onchange="data['${d}'][${i}].couts[${ci}].montant=this.value; toucher('${d}',${i})">
-            <input placeholder="Jour Ex: 28" type="number" value="${c.jour}" onchange="data['${d}'][${i}].couts[${ci}].jour=this.value; toucher('${d}',${i})">
-            <select onchange="data['${d}'][${i}].couts[${ci}].statut=this.value; toucher('${d}',${i})">
-              <option ${c.statut==="Actif"?"selected":""}>Actif</option>
-              <option ${c.statut==="En pause"?"selected":""}>En pause</option>
-              <option ${c.statut==="À couper"?"selected":""}>À couper</option>
-            </select>
-            <button class="second" onclick="supprimerCout('${d}',${i},${ci})">✕</button>
-          </div>`).join("")}
-          <button class="second" onclick="ajouterCout('${d}',${i})">+ Ajouter un coût</button>
-        </div>
-        <div class="move">
-          <span class="small">Déplacer vers :</span>
-          <select id="move-${d}-${i}"><option value="">Choisir...</option>${dossiers.filter(x=>x!==d).map(x=>`<option value="${x}">${x}</option>`).join("")}</select>
-          <button class="second" onclick="deplacerProjet('${d}',${i},document.getElementById('move-${d}-${i}').value)">Déplacer ➜</button>
-        </div>
-        <p class="small"><a href="#" onclick="supprimerProjet('${d}',${i});return false">Supprimer</a></p>
-      </div>`}).join("")}
-    </div>`).join("");
+  const nbProjets = dossiers.reduce((n,d)=>n+data[d].length,0);
+  const actionsVue = nbProjets ? `<div class="actionsVue">
+      <button type="button" class="second" onmousedown="event.preventDefault()" onclick="toutReplier()">Tout replier</button>
+      <button type="button" class="second" onmousedown="event.preventDefault()" onclick="toutDeplier()">Tout déplier</button>
+    </div>` : "";
+  document.getElementById("app").innerHTML = actionsVue + dossiers.map((d,di)=>{
+    const replie = dossierReplie(d);
+    return `
+    <section class="dossier">
+      <h2 class="titreDossier"><button type="button" class="bascule" onmousedown="event.preventDefault()" onclick="basculerDossier('${d}')" aria-expanded="${!replie}" aria-controls="dossier-${di}"><span class="chevron" aria-hidden="true">${replie ? "▸" : "▾"}</span>${d} (${data[d].length})</button></h2>
+      <div class="contenuDossier" id="dossier-${di}" ${replie ? "hidden" : ""}>
+      <button type="button" onclick="ajouterProjet('${d}')">+ Nouveau projet</button>
+      ${data[d].map((p,i)=>{
+        let cActif = coutActif(p);
+        let alerte = "";
+        if((d==="En pause" || d==="Finalisé") && cActif>0){
+          alerte = `<div class="alerte">⚠️ Attention : ce projet est en ${d.toLowerCase()} mais te coûte encore ${cActif}€ / mois ! Pense à couper l'hébergement.</div>`;
+        }
+        const projetReplieIci = projetReplie(p.id);
+        const nomAffiche = echapperHtml(p.nom || "Sans nom");
+        const nomValeur = echapperHtml(p.nom);
+        const coutEnAlerte = (d==="En pause" || d==="Finalisé") && cActif>0;
+        const pastille = cActif>0 ? `<span class="pastilleCout${coutEnAlerte ? " alerteCout" : ""}">${coutEnAlerte ? "⚠️ " : ""}${cActif} €/mois</span>` : "";
+        return `
+        <div class="projet">
+          <button type="button" class="enteteProjet" onmousedown="event.preventDefault()" onclick="basculerProjet('${p.id}')" aria-expanded="${!projetReplieIci}" aria-controls="projet-${p.id}">
+            <span class="chevron" aria-hidden="true">${projetReplieIci ? "▸" : "▾"}</span>
+            <span class="boiteTitre"><span class="nomProjet">${nomAffiche}</span><span class="dateEntete">🕒 ${texteDate(p.updatedAt)}</span></span>
+            ${pastille}
+          </button>
+          <div class="contenuProjet" id="projet-${p.id}" ${projetReplieIci ? "hidden" : ""}>
+            <input value="${nomValeur}" aria-label="Nom du projet" onchange="data['${d}'][${i}].nom=this.value; toucher('${d}',${i})">
+            ${alerte}
+            <textarea placeholder="Colle ici la réponse de Hermes..." onchange="data['${d}'][${i}].texte=this.value; toucher('${d}',${i})">${p.texte}</textarea>
+            <div class="couts"><h4>💳 Coûts SaaS / Hébergement</h4>
+            ${p.couts.map((c,ci)=>`
+              <div class="ligneCout">
+                <input placeholder="Hébergeur Ex: Hostinger" value="${c.hebergeur}" onchange="data['${d}'][${i}].couts[${ci}].hebergeur=this.value; toucher('${d}',${i})">
+                <input placeholder="Quoi ? Ex: Hébergement" value="${c.quoi}" onchange="data['${d}'][${i}].couts[${ci}].quoi=this.value; toucher('${d}',${i})">
+                <input placeholder="€ / mois" type="number" value="${c.montant}" onchange="data['${d}'][${i}].couts[${ci}].montant=this.value; toucher('${d}',${i})">
+                <input placeholder="Jour Ex: 28" type="number" value="${c.jour}" onchange="data['${d}'][${i}].couts[${ci}].jour=this.value; toucher('${d}',${i})">
+                <select onchange="data['${d}'][${i}].couts[${ci}].statut=this.value; toucher('${d}',${i})">
+                  <option ${c.statut==="Actif"?"selected":""}>Actif</option>
+                  <option ${c.statut==="En pause"?"selected":""}>En pause</option>
+                  <option ${c.statut==="À couper"?"selected":""}>À couper</option>
+                </select>
+                <button class="second" onclick="supprimerCout('${d}',${i},${ci})">✕</button>
+              </div>`).join("")}
+              <button class="second" onclick="ajouterCout('${d}',${i})">+ Ajouter un coût</button>
+            </div>
+            <div class="move">
+              <span class="small">Déplacer vers :</span>
+              <select id="move-${d}-${i}"><option value="">Choisir...</option>${dossiers.filter(x=>x!==d).map(x=>`<option value="${x}">${x}</option>`).join("")}</select>
+              <button class="second" onclick="deplacerProjet('${d}',${i},document.getElementById('move-${d}-${i}').value)">Déplacer ➜</button>
+            </div>
+            <p class="small"><a href="#" onclick="supprimerProjet('${d}',${i});return false">Supprimer</a></p>
+          </div>
+        </div>`}).join("")}
+      </div>
+    </section>`}).join("");
 }
 render();
 </script>
